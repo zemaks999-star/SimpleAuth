@@ -47,7 +47,7 @@ public final class AuthPlugin extends JavaPlugin implements Listener {
         users = YamlConfiguration.loadConfiguration(file);
         getServer().getPluginManager().registerEvents(this, this);
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
-        Bukkit.getOnlinePlayers().forEach(this::lock);
+        Bukkit.getOnlinePlayers().forEach(this::enter);
     }
 
     @Override
@@ -98,6 +98,34 @@ public final class AuthPlugin extends JavaPlugin implements Listener {
         msg(p, "<gray>Введите " + hint(p));
     }
 
+    private static String ip(Player p) {
+        var address = p.getAddress();
+        return address == null ? null : address.getAddress().getHostAddress();
+    }
+
+    // Пускаем без пароля, только если тот же IP и сессия не истекла
+    private void enter(Player p) {
+        String ip = ip(p);
+        if (registered(p) && ip != null
+                && ip.equals(users.getString(key(p) + ".ip"))
+                && System.currentTimeMillis() < users.getLong(key(p) + ".until")) {
+            msg(p, "<green>С возвращением! <gray>Вход выполнен автоматически");
+        } else {
+            lock(p);
+        }
+    }
+
+    private void remember(Player p) {
+        long hours = getConfig().getInt("session-hours");
+        users.set(key(p) + ".ip", ip(p));
+        users.set(key(p) + ".until", System.currentTimeMillis() + hours * 3_600_000L);
+        try {
+            users.save(file);
+        } catch (IOException ex) {
+            getLogger().severe("Не удалось сохранить users.yml: " + ex.getMessage());
+        }
+    }
+
     private void unlock(Player p) {
         Session s = waiting.remove(p.getUniqueId());
         if (s == null) return;
@@ -122,6 +150,7 @@ public final class AuthPlugin extends JavaPlugin implements Listener {
 
     private void success(Player p, String text) {
         unlock(p);
+        remember(p);
         attempts.remove(p.getUniqueId());
         title(p, "<green><bold>✔ Успешно", "<gray>" + text, 2);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
@@ -239,7 +268,7 @@ public final class AuthPlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
-        lock(e.getPlayer());
+        enter(e.getPlayer());
     }
 
     @EventHandler
