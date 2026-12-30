@@ -1,0 +1,11 @@
+name: SimpleAuth
+version: '1.0'
+main: me.simpleauth.AuthPlugin
+api-version: '26.3'
+commands:
+  register:
+    description: Регистрация
+  login:
+    description: Вход
+  changepassword:
+    description: Смена пароля

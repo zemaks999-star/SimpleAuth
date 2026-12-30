@@ -1,0 +1,4 @@
+# Секунд на вход
+timeout: 60
+min-password-length: 6
+max-attempts: 3
